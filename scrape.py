@@ -37,7 +37,7 @@ def fetch(url):
 def parse_anchor(a):
     parts = [p.strip() for p in a.get_text("|", strip=True).split("|") if p.strip()]
     flat = " ".join(parts)
-    d = re.search(r"(\d{4})/(\d{1,2})/(\d{1,2})", flat)
+    d = re.search(r"(\d{4})/\s*(\d{1,2})/(\d{1,2})", flat)
     pref = re.findall(PREF, flat)
     t = re.search(r"開演：(\d{1,2}:\d{2})", flat)
     k = next((x for x in KIND if x in flat), "")
