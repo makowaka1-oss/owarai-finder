@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>今日のお笑い</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
+<style>
+:root{--bg:#f7f6f2;--card:#fff;--ink:#1c2541;--sub:#5b6280;--line:#c9cbd6;--red:#d7263d;--red-ink:#fff;--yellow:#ffd23f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--bg:#12162b;--card:#1c2241;--ink:#f2f3f8;--sub:#a4a9c4;--line:#3a4170;--red:#ff5468;--red-ink:#12162b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",sans-serif;line-height:1.6}
+main{max-width:520px;margin:0 auto;padding:20px 16px 40px}
+h1{font-family:"Dela Gothic One","Hiragino Sans",sans-serif;font-weight:400;font-size:30px;line-height:1.2;margin:4px 0}
+.lead,.meta{color:var(--sub);font-size:14px;margin:0 0 14px}
+.panel{background:var(--card);border:2px solid var(--ink);border-radius:14px;padding:14px}
+label{display:block;font-size:13px;color:var(--sub);margin-bottom:4px}
+input{font:inherit;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:9px 10px;min-height:44px;width:100%}
+.chips{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.chip,.buy{font:inherit;font-weight:700;color:var(--ink);background:var(--yellow);border:2px solid var(--ink);border-radius:999px;padding:8px 16px;min-height:44px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.buy{border-radius:10px;padding:8px 12px}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.head{display:flex;justify-content:space-between;align-items:baseline;margin:22px 2px 10px}
+.head h2{font-size:18px;margin:0}.count{font-size:13px;color:var(--sub)}
+.ticket{display:flex;background:var(--card);border:2px solid var(--ink);border-radius:12px;margin-bottom:12px;overflow:hidden}
+.stub{flex:0 0 76px;background:var(--red);color:var(--red-ink);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px 4px;border-right:2px dashed var(--ink);text-align:center}
+.stub b{font-family:"Dela Gothic One","Hiragino Sans",sans-serif;font-weight:400;font-size:20px;line-height:1.1}.stub span{font-size:12px}
+.body{flex:1;padding:12px 14px;min-width:0}
+.kind{display:inline-block;font-size:12px;font-weight:700;border:1.5px solid var(--ink);border-radius:6px;padding:0 6px;margin-bottom:4px}
+.title{font-size:16px;font-weight:700;margin:0 0 2px;overflow-wrap:anywhere}
+.foot{margin-top:10px}
+.empty{text-align:center;color:var(--sub);padding:28px 8px}
+.note{font-size:12px;color:var(--sub);margin-top:22px;border-top:1px solid var(--line);padding-top:12px}
+.link{font:inherit;background:none;border:0;color:var(--sub);text-decoration:underline;min-height:44px;cursor:pointer}
+</style>
+</head>
+<body>
+<main>
+  <h1>今日のお笑い</h1>
+  <section class="panel" id="setup" hidden>
+    <h2 style="margin:0 0 6px;font-size:18px">最初に、よく行くエリアを選んでください</h2>
+    <p class="meta">選んだエリアの公演だけを表示します。</p>
+    <div class="chips" id="areas"></div>
+  </section>
+  <div id="app" hidden>
+    <p class="lead">日付を選ぶと、その日に観られるお笑いライブのうち、チケットが買えるものだけを表示します。</p>
+    <section class="panel" aria-label="検索条件">
+      <label for="date">日付</label><input type="date" id="date">
+      <div class="chips"><button class="chip" type="button" id="sat">次の土曜</button><button class="chip" type="button" id="sun">次の日曜</button></div>
+    </section>
+    <div class="head"><h2 id="dlabel"></h2><span class="count" id="count"></span></div>
+    <div id="list" aria-live="polite"></div>
+    <p class="note" id="note"></p>
+    <p class="meta"><button type="button" class="link" id="reset">エリア設定をやり直す</button></p>
+  </div>
+</main>
+<script>
+var DATA=__DATA__;
+var AREAS={tokyo:{n:"東京・埼玉・千葉・神奈川",p:["東京都","埼玉県","千葉県","神奈川県"]},osaka:{n:"大阪",p:["大阪府"]},nagoya:{n:"名古屋（愛知）",p:["愛知県"]},fukuoka:{n:"福岡",p:["福岡県"]}};
+var WD=["日","月","火","水","木","金","土"];
+var $=function(id){return document.getElementById(id)};
+var area=null;
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function iso(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function nextDow(w){var d=new Date();d.setDate(d.getDate()+(w-d.getDay()+7)%7);return d}
+function render(){
+  var ds=$("date").value;if(!ds||!area)return;
+  var p=ds.split("-").map(Number),d=new Date(p[0],p[1]-1,p[2]);
+  var a=AREAS[area];
+  $("dlabel").textContent=p[1]+"月"+p[2]+"日（"+WD[d.getDay()]+"）・"+a.n;
+  var items=DATA.events.filter(function(e){return e.date===ds&&a.p.indexOf(e.pref)>=0});
+  $("count").textContent="購入可能 "+items.length+"件";
+  $("list").innerHTML=items.length?items.map(function(e){
+    return '<article class="ticket"><div class="stub"><b>'+esc(e.time||"—")+'</b><span>開演</span></div><div class="body">'+
+      (e.kind?'<span class="kind">'+esc(e.kind)+'</span>':'')+'<h3 class="title">'+esc(e.title)+'</h3>'+
+      '<p class="meta" style="margin:0">'+esc((e.venue?e.venue+"・":"")+e.pref)+'</p>'+
+      '<div class="foot"><a class="buy" href="'+esc(e.url)+'" target="_blank" rel="noopener noreferrer">イープラスで見る</a></div></div></article>';
+  }).join(""):'<p class="empty">この日・このエリアで、いま購入できる公演は見つかりませんでした。別の日を試してください。</p>';
+}
+function showApp(){var ok=!!area;$("setup").hidden=ok;$("app").hidden=!ok;if(ok)render()}
+try{var s=localStorage.getItem("owarai-area");if(s&&AREAS[s])area=s}catch(e){}
+$("areas").innerHTML=Object.keys(AREAS).map(function(k){return '<button class="chip" type="button" data-area="'+k+'">'+esc(AREAS[k].n)+'</button>'}).join("");
+$("areas").addEventListener("click",function(ev){var k=ev.target.getAttribute("data-area");if(!k)return;area=k;try{localStorage.setItem("owarai-area",k)}catch(e){}showApp()});
+$("reset").addEventListener("click",function(){area=null;try{localStorage.removeItem("owarai-area")}catch(e){}showApp()});
+$("date").value=iso(nextDow(6));
+$("date").addEventListener("change",render);
+$("sat").addEventListener("click",function(){$("date").value=iso(nextDow(6));render()});
+$("sun").addEventListener("click",function(){$("date").value=iso(nextDow(0));render()});
+$("note").textContent="データ：イープラスの公開ページ（"+DATA.updated+" 時点）。購入前に必ず購入先で最新の状況を確認してください。個人利用の試作です。";
+showApp();
+</script>
+</body>
+</html>
